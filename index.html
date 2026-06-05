@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="ShadowVault is a client-side encrypted media safe that runs entirely in your browser."
+    />
+    <title>ShadowVault</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              void: "#09090b",
+              neon: "#22d3ee",
+              plasma: "#a855f7",
+              danger: "#fb2448",
+              acid: "#a3ff12"
+            },
+            boxShadow: {
+              neon: "0 0 28px rgba(34, 211, 238, .28)",
+              danger: "0 0 34px rgba(251, 36, 72, .36)",
+              luxe: "0 24px 80px rgba(0, 0, 0, .45)"
+            },
+            fontFamily: {
+              display: ["Space Grotesk", "Inter", "system-ui", "sans-serif"],
+              mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"]
+            }
+          }
+        }
+      };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="min-h-screen overflow-hidden bg-void text-zinc-100 antialiased">
+    <canvas id="particleCanvas" class="fixed inset-0 z-0"></canvas>
+    <div class="fixed inset-0 z-0 bg-[radial-gradient(circle_at_20%_10%,rgba(34,211,238,.16),transparent_30%),radial-gradient(circle_at_80%_25%,rgba(168,85,247,.12),transparent_32%),linear-gradient(180deg,rgba(9,9,11,.1),#09090b_70%)]"></div>
+    <div class="scanline pointer-events-none fixed inset-0 z-50 opacity-20"></div>
+
+    <main id="clockScreen" class="relative z-10 grid min-h-screen place-items-center px-6">
+      <section class="clock-shell w-full max-w-3xl text-center">
+        <p class="mb-4 font-mono text-xs uppercase tracking-[.5em] text-cyan-200/70">ShadowVault</p>
+        <button
+          id="cyberClock"
+          type="button"
+          class="group relative mx-auto block rounded-[2rem] border border-white/10 bg-white/[.035] px-8 py-8 shadow-luxe backdrop-blur-md transition duration-500 hover:border-cyan-300/50 hover:shadow-neon"
+          aria-label="ShadowVault clock"
+        >
+          <span id="clockTime" class="font-mono text-6xl font-bold tracking-tight text-white sm:text-8xl">00:00:00</span>
+          <span id="clockDate" class="mt-5 block font-mono text-sm uppercase tracking-[.35em] text-zinc-400">--</span>
+          <span class="absolute inset-x-12 -bottom-px h-px bg-gradient-to-r from-transparent via-cyan-300 to-transparent opacity-70"></span>
+        </button>
+        <p id="stealthHint" class="mt-8 text-sm text-zinc-500"> </p>
+      </section>
+    </main>
+
+    <section
+      id="authOverlay"
+      class="pointer-events-none fixed inset-0 z-40 grid translate-y-4 place-items-center bg-black/60 px-6 opacity-0 backdrop-blur-xl transition duration-500"
+      aria-hidden="true"
+    >
+      <form id="authForm" class="glitch-card w-full max-w-md rounded-2xl border border-cyan-300/20 bg-zinc-950/80 p-6 shadow-neon">
+        <div class="mb-6 flex items-center justify-between">
+          <div>
+            <p class="font-mono text-xs uppercase tracking-[.35em] text-cyan-200/70" data-i18n="authProtocol">Blind Protocol</p>
+            <h1 class="mt-2 font-display text-3xl font-bold text-white" data-i18n="authTitle">Unlock ShadowVault</h1>
+          </div>
+          <button id="closeAuth" type="button" class="icon-btn" aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <label class="mb-2 block text-sm font-medium text-zinc-300" for="masterPassword" data-i18n="masterPassword">Master password</label>
+        <div class="relative">
+          <input
+            id="masterPassword"
+            type="password"
+            autocomplete="current-password"
+            class="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-4 pr-12 font-mono text-white outline-none transition focus:border-cyan-300/60 focus:ring-4 focus:ring-cyan-300/10"
+            data-i18n-placeholder="passwordPlaceholder"
+          />
+          <i data-lucide="fingerprint" class="pointer-events-none absolute right-4 top-4 size-5 text-cyan-200/70"></i>
+        </div>
+        <p id="authMessage" class="mt-3 min-h-5 text-sm text-zinc-400" data-i18n="authHint">First real login creates your vault verifier. Emergency password opens the decoy safe.</p>
+        <button class="primary-btn mt-6 w-full" type="submit">
+          <i data-lucide="lock-keyhole"></i>
+          <span data-i18n="unlock">Unlock</span>
+        </button>
+      </form>
+    </section>
+
+    <section id="vaultApp" class="relative z-10 hidden h-screen overflow-hidden">
+      <aside class="hidden h-full w-72 border-r border-white/10 bg-black/30 p-4 backdrop-blur-xl lg:block">
+        <div class="mb-8 flex items-center gap-3 px-2">
+          <div class="grid size-11 place-items-center rounded-xl border border-cyan-300/30 bg-cyan-300/10 shadow-neon">
+            <i data-lucide="vault" class="size-5 text-cyan-200"></i>
+          </div>
+          <div>
+            <h2 class="font-display text-xl font-bold">ShadowVault</h2>
+            <p id="safeModeLabel" class="font-mono text-xs uppercase tracking-[.22em] text-cyan-200/70">Zero Knowledge</p>
+          </div>
+        </div>
+        <nav id="categoryNav" class="space-y-2"></nav>
+      </aside>
+
+      <div class="flex min-w-0 flex-1 flex-col">
+        <header class="flex flex-wrap items-center gap-3 border-b border-white/10 bg-black/25 px-4 py-3 backdrop-blur-xl lg:px-6">
+          <div class="min-w-0 flex-1">
+            <p class="font-mono text-xs uppercase tracking-[.3em] text-zinc-500" data-i18n="commandCenter">Command Center</p>
+            <h1 id="viewTitle" class="truncate font-display text-2xl font-bold text-white">Secure Notes</h1>
+          </div>
+          <select id="languageSelect" class="rounded-xl border border-white/10 bg-zinc-950/90 px-3 py-2 text-sm text-white outline-none transition hover:border-cyan-300/40"></select>
+          <button id="xrayToggle" class="ghost-btn" type="button">
+            <i data-lucide="terminal"></i>
+            <span data-i18n="xray">X-Ray</span>
+          </button>
+          <button id="exportVault" class="ghost-btn" type="button">
+            <i data-lucide="download"></i>
+            <span data-i18n="exportVault">Export</span>
+          </button>
+          <label class="ghost-btn cursor-pointer">
+            <i data-lucide="upload"></i>
+            <span data-i18n="importVault">Import</span>
+            <input id="importVault" type="file" accept=".vault,application/json" class="sr-only" />
+          </label>
+          <button id="panicButton" class="panic-btn" type="button">
+            <i data-lucide="siren"></i>
+            <span data-i18n="panic">PANIC</span>
+          </button>
+        </header>
+
+        <div class="flex gap-2 overflow-x-auto border-b border-white/10 bg-black/20 px-4 py-3 lg:hidden" id="mobileNav"></div>
+
+        <section class="min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
+          <div id="decoyBanner" class="mb-4 hidden rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
+            <span data-i18n="decoyNotice">Decoy safe is active. Only harmless seeded items are visible.</span>
+          </div>
+          <div id="viewHost"></div>
+        </section>
+      </div>
+    </section>
+
+    <aside id="xrayPanel" class="pointer-events-none fixed bottom-5 right-5 z-50 hidden w-[min(440px,calc(100vw-2rem))] rounded-2xl border border-cyan-300/20 bg-black/75 p-4 font-mono text-xs shadow-neon backdrop-blur-xl">
+      <div class="mb-3 flex items-center justify-between">
+        <div class="flex items-center gap-2 text-cyan-100">
+          <span class="size-2 rounded-full bg-acid shadow-[0_0_14px_rgba(163,255,18,.9)]"></span>
+          <span data-i18n="xrayStream">X-Ray Event Stream</span>
+        </div>
+        <span class="text-zinc-500">AES-256</span>
+      </div>
+      <div id="xrayLog" class="max-h-56 space-y-1 overflow-y-auto text-zinc-300"></div>
+    </aside>
+
+    <template id="skeletonTemplate">
+      <div class="skeleton-card rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div class="skeleton mb-4 h-40 rounded-xl"></div>
+        <div class="skeleton mb-2 h-4 w-2/3 rounded"></div>
+        <div class="skeleton h-3 w-1/2 rounded"></div>
+      </div>
+    </template>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
